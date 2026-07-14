@@ -1,0 +1,26 @@
+// =============================================================================
+//  apache-producer-service - Spring Boot 3 producer. Publishes tracked shipment
+//  events (with a generated eventId) to Azure Event Hub, audits every publish to
+//  PostgreSQL, and exposes Prometheus producer metrics. Backs the Producer UI.
+// =============================================================================
+
+plugins {
+    id 'org.springframework.boot' version '3.3.2'
+    id 'io.spring.dependency-management' version '1.1.6'
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.kafka:spring-kafka'
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+
+    runtimeOnly 'org.postgresql:postgresql'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
+
+bootJar {
+    archiveFileName = 'apache-producer-service.jar'
+}

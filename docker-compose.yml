@@ -10,7 +10,7 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: fedex-etl-postgres
+    container_name: apache-etl-postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -32,7 +32,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: fedex-etl-app
+    container_name: apache-etl-app
     depends_on:
       postgres:
         condition: service_healthy
@@ -51,8 +51,8 @@ services:
   producer-service:
     build:
       context: .
-      dockerfile: fedex-producer-service/Dockerfile
-    container_name: fedex-producer-service
+      dockerfile: apache-producer-service/Dockerfile
+    container_name: apache-producer-service
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,8 +69,8 @@ services:
   monitoring-service:
     build:
       context: .
-      dockerfile: fedex-monitoring-service/Dockerfile
-    container_name: fedex-monitoring-service
+      dockerfile: apache-monitoring-service/Dockerfile
+    container_name: apache-monitoring-service
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,9 +92,9 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        BUILD_TASK: ":fedex-etl-ingestion:shadowJar"
-        JAR: "fedex-etl-ingestion/build/libs/fedex-etl-ingestion.jar"
-    container_name: fedex-etl-ingestion
+        BUILD_TASK: ":apache-etl-ingestion:shadowJar"
+        JAR: "apache-etl-ingestion/build/libs/apache-etl-ingestion.jar"
+    container_name: apache-etl-ingestion
     profiles: ["ingestion"]
     env_file:
       - .env
@@ -107,7 +107,7 @@ services:
   #    The etl-app already runs Flink embedded, so this is for observability. ──
   jobmanager:
     image: flink:1.20.0-java17
-    container_name: fedex-etl-jobmanager
+    container_name: apache-etl-jobmanager
     profiles: ["cluster"]
     command: jobmanager
     ports:
@@ -118,7 +118,7 @@ services:
 
   taskmanager:
     image: flink:1.20.0-java17
-    container_name: fedex-etl-taskmanager
+    container_name: apache-etl-taskmanager
     profiles: ["cluster"]
     depends_on:
       - jobmanager

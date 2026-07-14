@@ -24,14 +24,14 @@ flowchart LR
 Hexagonal architecture: the **core** module holds domain, configuration, processing, metrics, telemetry and health with **no Flink dependency**; the **connectors** module holds Flink adapters (driven ports); the **job** module wires everything and is the deployable.
 
 ```
-fedex-etl/
+apache-etl/
 ├── settings.gradle · build.gradle · gradle.properties · .env.example
 ├── docker-compose.yml · Dockerfile · README.md
 ├── sql/postgres-init.sql          # shipment_events + flink_job_checkpoint
-├── fedex-etl-core/         # domain, config, processor, metrics, telemetry, health, checkpoint
-├── fedex-etl-connectors/   # EventHubSourceConnector, PostgresSinkConnector, PostgresCheckpointSink
-├── fedex-etl-job/          # FedExStreamingJob (main), strategy, Flink functions
-└── fedex-etl-ingestion/    # INDEPENDENT high-throughput producer (>= 2000 rec/s, >= 5 workers)
+├── apache-etl-core/         # domain, config, processor, metrics, telemetry, health, checkpoint
+├── apache-etl-connectors/   # EventHubSourceConnector, PostgresSinkConnector, PostgresCheckpointSink
+├── apache-etl-job/          # FedExStreamingJob (main), strategy, Flink functions
+└── apache-etl-ingestion/    # INDEPENDENT high-throughput producer (>= 2000 rec/s, >= 5 workers)
 ```
 
 ---
@@ -81,17 +81,17 @@ Copy `.env.example` → `.env` and fill in the secrets.
 
 ```bash
 # Fat (shadow) jars
-./gradlew clean :fedex-etl-job:shadowJar          # -> fedex-etl-job/build/libs/fedex-etl.jar
-./gradlew clean :fedex-etl-ingestion:shadowJar    # -> fedex-etl-ingestion/build/libs/fedex-etl-ingestion.jar
+./gradlew clean :apache-etl-job:shadowJar          # -> apache-etl-job/build/libs/apache-etl.jar
+./gradlew clean :apache-etl-ingestion:shadowJar    # -> apache-etl-ingestion/build/libs/apache-etl-ingestion.jar
 
 # Run tests
 ./gradlew test
 
 # Run the ETL job locally (embedded Flink). Requires env vars / .env exported.
-./gradlew :fedex-etl-job:run
+./gradlew :apache-etl-job:run
 
 # Run the independent ingestion service (>= 2000 rec/s via >= 5 workers).
-./gradlew :fedex-etl-ingestion:run
+./gradlew :apache-etl-ingestion:run
 ```
 
 > **Gradle wrapper:** if `./gradlew` is missing, generate it once with a local
@@ -113,7 +113,7 @@ Publish test data (from a host with the jar/deps):
 
 ```bash
 # Independent ingestion service (>= 2000 rec/s, >= 5 workers)
-./gradlew :fedex-etl-ingestion:run
+./gradlew :apache-etl-ingestion:run
 # ...or as a container:
 docker compose --profile ingestion up --build ingestion
 ```
@@ -123,7 +123,7 @@ Verify:
 ```bash
 curl -s http://localhost:8081/health          # {"status":"UP", ...}
 curl -s http://localhost:9090/metrics | grep records_   # Prometheus counters
-docker exec -it fedex-etl-postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+docker exec -it apache-etl-postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
   -c "SELECT count(*) FROM shipment_events;"
 ```
 
@@ -173,7 +173,7 @@ sudo usermod -aG docker "$USER"   # re-login afterwards
 
 **Deploy**
 ```bash
-git clone <repo> && cd fedex-etl
+git clone <repo> && cd apache-etl
 cp .env.example .env && $EDITOR .env
 docker compose up -d --build
 ```
@@ -190,9 +190,9 @@ curl -s http://localhost:8081/health  # health verification
 
 **Run without Docker**
 ```bash
-./gradlew clean :fedex-etl-job:shadowJar
+./gradlew clean :apache-etl-job:shadowJar
 export $(grep -v '^#' .env | xargs)   # load env
-java -jar fedex-etl-job/build/libs/fedex-etl.jar
+java -jar apache-etl-job/build/libs/apache-etl.jar
 ```
 
 ---

@@ -1,0 +1,32 @@
+server:
+  port: 8096
+
+spring:
+  application:
+    name: apache-monitoring-service
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:fedex_etl}
+    username: ${POSTGRES_USER:fedex}
+    password: ${POSTGRES_PASSWORD:fedex_secret}
+  kafka:
+    bootstrap-servers: ${EVENT_HUB_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    properties:
+      security.protocol: SASL_SSL
+      sasl.mechanism: PLAIN
+      sasl.jaas.config: 'org.apache.kafka.common.security.plain.PlainLoginModule required username="$ConnectionString" password="${EVENT_HUB_CONNECTION_STRING:}";'
+
+app:
+  eventhub:
+    topic: ${EVENT_HUB_TOPIC:shipment-events}
+  flink:
+    # Flink cluster REST endpoint (docker compose --profile cluster). Optional.
+    rest-url: ${FLINK_REST_URL:http://localhost:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

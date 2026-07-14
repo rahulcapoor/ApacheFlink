@@ -8,7 +8,7 @@
 FROM gradle:8.10-jdk21 AS build
 WORKDIR /workspace
 COPY . .
-ARG BUILD_TASK=:fedex-etl-job:shadowJar
+ARG BUILD_TASK=:apache-etl-job:shadowJar
 RUN gradle --no-daemon clean ${BUILD_TASK}
 
 # ── Runtime stage ─────────────────────────────────────────────────────────────
@@ -20,7 +20,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-ARG JAR=fedex-etl-job/build/libs/fedex-etl.jar
+ARG JAR=apache-etl-job/build/libs/apache-etl.jar
 COPY --from=build /workspace/${JAR} /app/app.jar
 
 # Non-root runtime user.
