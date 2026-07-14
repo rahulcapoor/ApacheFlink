@@ -1,0 +1,42 @@
+// =============================================================================
+//  fedex-etl-job - the deployable Flink application: pipeline wiring, processing
+//  strategy, Flink functions, main entrypoint and the dummy producer tool.
+//  Produces the executable fat jar (build/libs/fedex-etl.jar).
+// =============================================================================
+
+plugins {
+    id 'application'
+    id 'com.github.johnrengelman.shadow' version '8.1.1'
+}
+
+dependencies {
+    // Brings core + connectors (and their Flink deps) transitively via `api`.
+    implementation project(':fedex-etl-connectors')
+
+    // Local execution / job submission client.
+    implementation "org.apache.flink:flink-clients:${flinkVersion}"
+
+    runtimeOnly "ch.qos.logback:logback-classic:${logbackVersion}"
+    runtimeOnly "org.postgresql:postgresql:${postgresVersion}"
+
+    testImplementation "org.apache.flink:flink-streaming-java:${flinkVersion}"
+}
+
+application {
+    mainClass = 'com.fedex.etl.job.FedExStreamingJob'
+}
+
+shadowJar {
+    archiveBaseName = 'fedex-etl'
+    archiveClassifier = ''
+    archiveVersion = ''
+    mergeServiceFiles()
+    manifest {
+        attributes 'Main-Class': application.mainClass.get()
+    }
+}
+
+// `./gradlew build` should also produce the fat jar.
+tasks.named('build') {
+    dependsOn tasks.named('shadowJar')
+}

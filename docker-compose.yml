@@ -1,0 +1,132 @@
+# =============================================================================
+#  FedEx ETL - local stack.
+#    docker compose up -d --build
+#
+#  Default services: postgres + etl-app (Flink runs embedded inside etl-app).
+#  Optional Flink cluster UI: docker compose --profile cluster up -d
+#  All values are read from the sibling .env file (copy from .env.example).
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fedex-etl-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - fedex_etl_pgdata:/var/lib/postgresql/data
+      - ./sql/postgres-init.sql:/docker-entrypoint-initdb.d/01-postgres-init.sql:ro
+      - ./sql/monitoring-init.sql:/docker-entrypoint-initdb.d/02-monitoring-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  etl-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fedex-etl-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      # Inside the compose network, reach postgres by service name.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    ports:
+      - "${HEALTH_PORT}:8081"
+      - "${PROMETHEUS_PORT}:9090"
+    restart: unless-stopped
+
+  # ── Producer Service (Spring Boot): publish API + producer audit + metrics ──
+  producer-service:
+    build:
+      context: .
+      dockerfile: fedex-producer-service/Dockerfile
+    container_name: fedex-producer-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    ports:
+      - "8095:8095"
+    restart: unless-stopped
+
+  # ── Monitoring Service (Spring Boot): dashboard APIs + DLQ replay + metrics ──
+  monitoring-service:
+    build:
+      context: .
+      dockerfile: fedex-monitoring-service/Dockerfile
+    container_name: fedex-monitoring-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      # Point at the Flink cluster REST API when running --profile cluster.
+      FLINK_REST_URL: "http://jobmanager:8081"
+    ports:
+      - "8096:8096"
+    restart: unless-stopped
+
+  # ── Independent ingestion service (separate deployable). Publishes >= 2000
+  #    rec/sec via >= 5 workers, then exits after INGESTION_DURATION_SECONDS. ──
+  ingestion:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_TASK: ":fedex-etl-ingestion:shadowJar"
+        JAR: "fedex-etl-ingestion/build/libs/fedex-etl-ingestion.jar"
+    container_name: fedex-etl-ingestion
+    profiles: ["ingestion"]
+    env_file:
+      - .env
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  # ── Optional Flink cluster (UI + separate JM/TM). Enable with:
+  #      docker compose --profile cluster up -d
+  #    The etl-app already runs Flink embedded, so this is for observability. ──
+  jobmanager:
+    image: flink:1.20.0-java17
+    container_name: fedex-etl-jobmanager
+    profiles: ["cluster"]
+    command: jobmanager
+    ports:
+      - "8082:8081"
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+
+  taskmanager:
+    image: flink:1.20.0-java17
+    container_name: fedex-etl-taskmanager
+    profiles: ["cluster"]
+    depends_on:
+      - jobmanager
+    command: taskmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+        taskmanager.numberOfTaskSlots: 4
+
+volumes:
+  fedex_etl_pgdata:

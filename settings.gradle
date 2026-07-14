@@ -1,0 +1,8 @@
+rootProject.name = 'fedex-etl'
+
+include 'fedex-etl-core'
+include 'fedex-etl-connectors'
+include 'fedex-etl-job'
+include 'fedex-etl-ingestion'
+include 'fedex-producer-service'
+include 'fedex-monitoring-service'

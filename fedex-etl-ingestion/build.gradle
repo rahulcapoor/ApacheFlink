@@ -1,0 +1,36 @@
+// =============================================================================
+//  fedex-etl-ingestion - INDEPENDENT ingestion service. Publishes shipment
+//  events to Azure Event Hub at high throughput (target >= 2000 rec/sec) using
+//  >= 5 concurrent producer workers. Deployable separately from the Flink job.
+// =============================================================================
+
+plugins {
+    id 'application'
+    id 'com.github.johnrengelman.shadow' version '8.1.1'
+}
+
+dependencies {
+    // Only depends on core (domain + config) — fully independent of the Flink job.
+    implementation project(':fedex-etl-core')
+    implementation "org.apache.kafka:kafka-clients:${kafkaClientsVersion}"
+
+    runtimeOnly "ch.qos.logback:logback-classic:${logbackVersion}"
+}
+
+application {
+    mainClass = 'com.fedex.etl.ingestion.IngestionApplication'
+}
+
+shadowJar {
+    archiveBaseName = 'fedex-etl-ingestion'
+    archiveClassifier = ''
+    archiveVersion = ''
+    mergeServiceFiles()
+    manifest {
+        attributes 'Main-Class': application.mainClass.get()
+    }
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('shadowJar')
+}
